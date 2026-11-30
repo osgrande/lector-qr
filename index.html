@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lector QR">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Lector QR</title>
+<style>
+:root{--bg:#101418;--ink:#eef1f4;--mute:#9aa5b1;--line:#2a323b;--card:#171d24;--y:#ffd84a;--yink:#101418}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 8px}
+h1{font-size:22px;margin:0;font-weight:800}
+.tabs{display:flex;gap:6px;background:var(--card);border-radius:12px;padding:4px}
+.tabs button{border:0;background:none;color:var(--mute);font:600 15px inherit;font-family:inherit;padding:8px 14px;border-radius:9px;min-height:38px}
+.tabs button[aria-selected=true]{background:var(--y);color:var(--yink)}
+.view{display:none;flex:1;flex-direction:column;padding:8px 18px 18px;gap:14px}
+.view.on{display:flex}
+.cam{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:62vh;width:100%}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.corner{position:absolute;width:52px;height:52px;border:5px solid var(--y);z-index:2;transition:transform .2s}
+.c1{top:16%;left:14%;border-right:0;border-bottom:0;border-radius:12px 0 0 0}
+.c2{top:16%;right:14%;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
+.c3{bottom:16%;left:14%;border-right:0;border-top:0;border-radius:0 0 0 12px}
+.c4{bottom:16%;right:14%;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.cam.hit .corner{border-color:#4ade80;transform:scale(.92)}
+.scan{position:absolute;left:18%;right:18%;height:3px;background:var(--y);box-shadow:0 0 18px var(--y);z-index:2;animation:sc 2.2s ease-in-out infinite alternate}
+@keyframes sc{from{top:20%}to{top:80%}}
+@media(prefers-reduced-motion:reduce){.scan{animation:none;top:50%}}
+.overlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(16,20,24,.88)}
+.overlay p{margin:0;color:var(--mute);max-width:30ch}
+.overlay b{color:var(--ink);font-size:19px}
+.tools{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:4}
+.round{width:52px;height:52px;border-radius:50%;border:0;background:rgba(16,20,24,.7);color:#fff;display:grid;place-items:center;font-size:22px}
+.round[aria-pressed=true]{background:var(--y);color:var(--yink)}
+.round svg{width:24px;height:24px}
+[hidden]{display:none!important}
+button,.btn{font:700 16px system-ui,-apple-system,sans-serif;min-height:48px;padding:12px 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button.main{background:var(--y);color:var(--yink);border-color:var(--y)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.hint{color:var(--mute);font-size:14px;text-align:center;margin:0}
+/* hoja de resultado */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--y);color:var(--yink);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;max-width:560px;margin:0 auto;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.sheet.open{transform:none}
+.grab{width:44px;height:5px;border-radius:3px;background:rgba(16,20,24,.3);margin:-8px auto 14px}
+.kind{font-size:14px;font-weight:800}
+.value{font-size:21px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;white-space:pre-wrap;max-height:34vh;overflow:auto;margin:6px 0 16px}
+.rows{margin:6px 0 16px;display:grid;gap:6px;font-size:17px}
+.rows div{display:flex;gap:8px;flex-wrap:wrap}.rows dt{font-weight:800}.rows dd{margin:0;overflow-wrap:anywhere}
+.sheet .btn,.sheet button{background:#101418;color:#fff;border-color:#101418}
+.sheet button.ghost{background:transparent;color:var(--yink);border-color:rgba(16,20,24,.35)}
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9;display:none}
+.backdrop.open{display:block}
+/* historial */
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.hist .t{flex:1;overflow-wrap:anywhere}
+.hist small{display:block;color:var(--mute);font-size:13px}
+.hist button{min-height:40px;padding:6px 14px;font-size:14px}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;transition:transform .2s}
+.toast.show{transform:translate(-50%,0)}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Lector QR</h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tScan" aria-selected="true">Escanear</button>
+      <button role="tab" id="tHist" aria-selected="false">Historial</button>
+    </div>
+  </header>
+
+  <section class="view on" id="vScan">
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted></video>
+      <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+      <div class="scan" id="scanLine"></div>
+      <div class="overlay" id="overlay">
+        <b id="ovTitle">Apunta a un código QR</b>
+        <p id="ovText">Toca el botón para encender la cámara. Solo la primera vez te pedirá permiso.</p>
+        <button class="main" id="startBtn" type="button">Encender cámara</button>
+      </div>
+      <div class="tools">
+        <button class="round" id="torchBtn" type="button" aria-pressed="false" aria-label="Linterna" hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="row">
+      <button id="photoBtn" type="button">Leer desde una foto</button>
+    </div>
+    <p class="hint">Todo se procesa en tu móvil. Funciona sin conexión.</p>
+    <input type="file" id="file" accept="image/*">
+  </section>
+
+  <section class="view" id="vHist">
+    <ul class="hist" id="hist"></ul>
+    <div class="empty" id="histEmpty">Todavía no has escaneado nada.</div>
+    <button id="clearBtn" type="button" hidden>Borrar historial</button>
+  </section>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Resultado">
+  <div class="grab"></div>
+  <div id="sheetBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="jsQR.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const video=$('video'),cam=$('cam'),overlay=$('overlay'),sheet=$('sheet'),backdrop=$('backdrop');
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+let stream=null,running=false,paused=false,last='',lastAt=0,torchOn=false;
+let detector=null;
+try{if('BarcodeDetector' in window)BarcodeDetector.getSupportedFormats().then(f=>{if(f.includes('qr_code'))detector=new BarcodeDetector({formats:['qr_code']})}).catch(()=>{})}catch(e){}
+
+let hist=[];
+try{hist=JSON.parse(localStorage.getItem('qrHist')||'[]')}catch(e){}
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1600)}
+
+/* ---------- pestañas ---------- */
+function tab(which){
+  const scan=which==='scan';
+  $('tScan').setAttribute('aria-selected',scan);$('tHist').setAttribute('aria-selected',!scan);
+  $('vScan').classList.toggle('on',scan);$('vHist').classList.toggle('on',!scan);
+  if(scan){if(stream)resume()}else{pause();renderHist()}
+}
+$('tScan').onclick=()=>tab('scan');$('tHist').onclick=()=>tab('hist');
+
+/* ---------- cámara ---------- */
+async function start(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showOverlay('Cámara no disponible','Este navegador no permite usar la cámara aquí. Usa "Leer desde una foto".',false);return;
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream;await video.play();
+    overlay.hidden=true;$('scanLine').hidden=false;running=true;paused=false;
+    const track=stream.getVideoTracks()[0];
+    try{const caps=track.getCapabilities?track.getCapabilities():{};$('torchBtn').hidden=!caps.torch}catch(e){}
+    requestAnimationFrame(loop);
+  }catch(err){
+    const denied=err&&(err.name==='NotAllowedError'||err.name==='SecurityError');
+    showOverlay(denied?'Permiso de cámara denegado':'No se pudo abrir la cámara',
+      denied?'Actívalo en los ajustes del navegador para esta app y vuelve a intentarlo.':'Cierra otras apps que usen la cámara y prueba otra vez.',true);
+  }
+}
+function showOverlay(t,p,btn){overlay.hidden=false;$('ovTitle').textContent=t;$('ovText').textContent=p;$('startBtn').hidden=!btn;$('startBtn').textContent='Reintentar'}
+function stop(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function pause(){paused=true}
+function resume(){if(!stream){start();return}paused=false;if(!running){running=true;requestAnimationFrame(loop)}}
+$('startBtn').onclick=start;
+
+$('torchBtn').onclick=async()=>{
+  const track=stream&&stream.getVideoTracks()[0];if(!track)return;
+  torchOn=!torchOn;
+  try{await track.applyConstraints({advanced:[{torch:torchOn}]});$('torchBtn').setAttribute('aria-pressed',torchOn)}catch(e){torchOn=false;toast('Linterna no disponible')}
+};
+
+let busy=false,frame=0;
+async function loop(){
+  if(!running)return;
+  requestAnimationFrame(loop);
+  if(paused||busy||video.readyState<2)return;
+  if((frame++)%3)return; // ~20 lecturas por segundo como máximo
+  busy=true;
+  try{
+    let data=null;
+    if(detector){
+      const r=await detector.detect(video);if(r&&r[0])data=r[0].rawValue;
+    }else{
+      const vw=video.videoWidth,vh=video.videoHeight;if(vw){
+        const s=Math.min(1,720/Math.max(vw,vh));canvas.width=Math.round(vw*s);canvas.height=Math.round(vh*s);
+        ctx.drawImage(video,0,0,canvas.width,canvas.height);
+        const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+        const r=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+        if(r&&r.data)data=r.data;
+      }
+    }
+    if(data&&!(data===last&&Date.now()-lastAt<3000))found(data);
+  }catch(e){}
+  busy=false;
+}
+
+function found(data){
+  last=data;lastAt=Date.now();
+  cam.classList.add('hit');setTimeout(()=>cam.classList.remove('hit'),400);
+  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  addHist(data);pause();show(data);
+}
+
+/* ---------- foto ---------- */
+$('photoBtn').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)fromFile(f)};
+function fromFile(file){
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{
+    let r=null;
+    for(const m of [1000,1600,700,2400,450]){
+      const s=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*s));canvas.height=Math.max(1,Math.round(img.naturalHeight*s));
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const d=ctx.getImageData(0,0,canvas.width,canvas.height);
+      r=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(r&&r.data)break;
+    }
+    URL.revokeObjectURL(url);
+    if(r&&r.data){pause();addHist(r.data);show(r.data)}else toast('No hay ningún QR en la foto');
+  };
+  img.onerror=()=>toast('No se pudo abrir la imagen');
+  img.src=url;
+}
+
+/* ---------- interpretar contenido ---------- */
+function parse(txt){
+  const t=txt.trim();
+  if(/^https?:\/\//i.test(t))return{kind:'Enlace web',link:t};
+  if(/^www\./i.test(t))return{kind:'Enlace web',link:'https://'+t,text:t};
+  if(/^WIFI:/i.test(t)){
+    const g=k=>{const m=t.match(new RegExp('[:;]'+k+':((?:\\\\.|[^;])*)','i'));return m?m[1].replace(/\\(.)/g,'$1'):''};
+    return{kind:'Red wifi',rows:[['Red',g('S')],['Contraseña',g('P')||'(sin contraseña)'],['Seguridad',g('T')||'—']],copy:g('P'),copyLabel:'Copiar contraseña'};
+  }
+  if(/^mailto:/i.test(t)){const a=t.slice(7).split('?')[0];return{kind:'Correo electrónico',text:a,link:t,open:'Escribir correo'}}
+  if(/^tel:/i.test(t))return{kind:'Teléfono',text:t.slice(4),link:t,open:'Llamar'};
+  if(/^(smsto|sms):/i.test(t)){const p=t.replace(/^(smsto|sms):/i,'').split(':');return{kind:'SMS',text:p[0]+(p[1]?'\n'+p.slice(1).join(':'):''),link:'sms:'+p[0],open:'Enviar SMS'}}
+  if(/^geo:/i.test(t)){const [la,lo]=t.slice(4).split(/[,?]/);return{kind:'Ubicación',text:la+', '+lo,link:'https://www.google.com/maps?q='+encodeURIComponent(la+','+lo),open:'Ver en el mapa'}}
+  if(/^BEGIN:VCARD/i.test(t)){
+    const g=k=>{const m=t.match(new RegExp('^'+k+'[^:]*:(.*)$','im'));return m?m[1].trim():''};
+    return{kind:'Contacto',rows:[['Nombre',g('FN')||g('N').replace(/;/g,' ').trim()],['Teléfono',g('TEL')],['Correo',g('EMAIL')],['Empresa',g('ORG')]].filter(r=>r[1])};
+  }
+  return{kind:'Texto',text:t};
+}
+
+function show(raw){
+  const p=parse(raw);
+  let h='<div class="kind">'+esc(p.kind)+'</div>';
+  if(p.rows)h+='<dl class="rows">'+p.rows.map(r=>'<div><dt>'+esc(r[0])+':</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>';
+  else h+='<div class="value">'+esc(p.text||p.link)+'</div>';
+  h+='<div class="row">';
+  if(p.link)h+='<a class="btn" href="'+esc(p.link)+'" target="_blank" rel="noopener noreferrer">'+esc(p.open||'Abrir')+'</a>';
+  h+='<button type="button" id="copyBtn">'+esc(p.copyLabel||'Copiar')+'</button>';
+  if(navigator.share)h+='<button type="button" id="shareBtn">Compartir</button>';
+  h+='</div><div class="row" style="margin-top:10px"><button type="button" class="ghost" id="againBtn">Escanear otro</button></div>';
+  $('sheetBody').innerHTML=h;
+  $('copyBtn').onclick=()=>copy(p.copy||raw);
+  if($('shareBtn'))$('shareBtn').onclick=()=>navigator.share({text:raw}).catch(()=>{});
+  $('againBtn').onclick=closeSheet;
+  sheet.classList.add('open');backdrop.classList.add('open');
+}
+function closeSheet(){
+  sheet.classList.remove('open');backdrop.classList.remove('open');
+  if($('vScan').classList.contains('on'))resume();
+}
+backdrop.onclick=closeSheet;
+
+function copy(t){
+  const ok=()=>toast('Copiado');
+  try{navigator.clipboard.writeText(t).then(ok,()=>fb(t,ok))}catch(e){fb(t,ok)}
+}
+function fb(t,ok){const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('No se pudo copiar')}a.remove()}
+
+/* ---------- historial ---------- */
+function save(){try{localStorage.setItem('qrHist',JSON.stringify(hist))}catch(e){}}
+function addHist(t){
+  hist=hist.filter(h=>h.t!==t);
+  hist.unshift({t,d:Date.now()});hist=hist.slice(0,50);save();
+}
+function fmt(ms){return new Date(ms).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}
+function renderHist(){
+  $('histEmpty').hidden=hist.length>0;$('clearBtn').hidden=!hist.length;
+  $('hist').innerHTML=hist.map((h,i)=>'<li><div class="t">'+esc(h.t.length>90?h.t.slice(0,90)+'…':h.t)+'<small>'+esc(parse(h.t).kind)+' · '+esc(fmt(h.d))+'</small></div><button type="button" data-i="'+i+'">Ver</button></li>').join('');
+}
+$('hist').onclick=e=>{const b=e.target.closest('button');if(b)show(hist[+b.dataset.i].t)};
+let clearArmed=false;
+$('clearBtn').onclick=()=>{
+  if(!clearArmed){clearArmed=true;$('clearBtn').textContent='Toca otra vez para confirmar';setTimeout(()=>{clearArmed=false;$('clearBtn').textContent='Borrar historial'},3000);return}
+  hist=[];save();renderHist();clearArmed=false;$('clearBtn').textContent='Borrar historial';
+};
+
+/* ahorrar batería: apagar la cámara si la app pasa a segundo plano */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(stream){stop();overlay.hidden=false;$('ovTitle').textContent='Cámara en pausa';$('ovText').textContent='Toca para volver a escanear.';$('startBtn').hidden=false;$('startBtn').textContent='Encender cámara'}}
+});
+
+/* arrancar la cámara directamente si ya se dio permiso antes */
+try{navigator.permissions&&navigator.permissions.query({name:'camera'}).then(s=>{if(s.state==='granted')start()}).catch(()=>{})}catch(e){}
+
+/* modo sin conexión */
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
